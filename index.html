@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>跟读小助手</title>
+    <style>
+        :root {
+            --bg: #f5f5f7;
+            --surface: #ffffff;
+            --primary: #007AFF;
+            --primary-light: #e8f2ff;
+            --text: #1a1a1a;
+            --text-secondary: #6e6e73;
+            --text-tertiary: #aeaeb2;
+            --border: #e5e5ea;
+            --highlight-bg: #fff9e6;
+            --highlight-border: #ffcc00;
+            --btn-bg: #f2f2f7;
+            --btn-active: #e5e5ea;
+            --shadow: 0 2px 12px rgba(0,0,0,0.06);
+            --radius: 12px;
+            --btn-radius: 10px;
+            --font-mono: 'SF Mono','Menlo','Consolas',monospace;
+            --safe-bottom: env(safe-area-inset-bottom,0px);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+        body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; background: var(--bg); color: var(--text); height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; max-width: 500px; margin: 0 auto; box-shadow: var(--shadow); padding-bottom: var(--safe-bottom); }
+        .header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 10; flex-shrink: 0; }
+        .header .title { font-size: 19px; font-weight: 700; letter-spacing: 0.3px; }
+        .header .btn-settings { width: 38px; height: 38px; border-radius: 50%; border: none; background: var(--btn-bg); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .header .btn-settings:active { background: var(--btn-active); }
+        .progress-section { padding: 10px 16px 6px; background: var(--surface); flex-shrink: 0; }
+        .progress-time-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; font-family: var(--font-mono); color: var(--text-secondary); }
+        .progress-time-row .current-time { font-weight: 700; color: var(--primary); font-size: 15px; }
+        .progress-time-row .sentence-progress { font-weight: 600; color: var(--text); font-size: 14px; text-align: center; flex: 1; }
+        .progress-bar-container { position: relative; height: 6px; background: var(--border); border-radius: 3px; cursor: pointer; }
+        .progress-bar-fill { height: 100%; background: var(--primary); border-radius: 3px; width: 0%; transition: none; pointer-events: none; }
+        .params-row { display: flex; gap: 10px; padding: 8px 16px; background: var(--surface); flex-shrink: 0; border-bottom: 1px solid var(--border); }
+        .param-item { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-secondary); }
+        .param-item input { width: 44px; height: 30px; border: 1px solid var(--border); border-radius: var(--btn-radius); text-align: center; font-size: 14px; font-weight: 500; background: var(--btn-bg); -webkit-appearance: none; }
+        .controls-section { padding: 10px 16px; background: var(--surface); flex-shrink: 0; }
+        .btn-row { display: flex; gap: 6px; margin-bottom: 6px; justify-content: center; }
+        .btn-row:last-child { margin-bottom: 0; }
+        .btn { height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--btn-radius); background: var(--btn-bg); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; }
+        .btn:active { background: var(--btn-active); }
+        .btn:disabled { opacity: 0.35; pointer-events: none; }
+        .btn-play { background: var(--primary); color: white; border-color: var(--primary); font-weight: 600; flex: 1.4; }
+        .btn-play:active { background: #0062cc; }
+        .btn-stop { color: #e74c3c; font-weight: 600; }
+        .subtitle-area { flex: 1; padding: 8px 16px; background: var(--surface); margin: 8px 16px 8px; border-radius: var(--radius); box-shadow: var(--shadow); overflow-y: hidden; display: flex; flex-direction: column; justify-content: flex-start; }
+        .sub-line { padding: 8px 10px; margin-bottom: 2px; border-radius: 8px; font-size: 15px; line-height: 1.5; text-align: left; white-space: pre-wrap; word-break: break-word; color: var(--text-tertiary); flex-shrink: 0; }
+        .sub-line.prev-line { font-size: 14px; opacity: 0.65; color: var(--text-secondary); }
+        .sub-line.next-line { font-size: 14px; opacity: 0.55; color: var(--text-secondary); }
+        .sub-line.active-line { background: var(--highlight-bg); border-left: 4px solid var(--highlight-border); color: var(--text); font-weight: 600; font-size: 18px; padding-left: 12px; box-shadow: 0 1px 6px rgba(0,0,0,0.05); }
+        .sub-placeholder { text-align: center; color: var(--text-tertiary); font-size: 15px; flex: 1; display: flex; align-items: center; justify-content: center; }
+        .footer { padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); flex-shrink: 0; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .footer .track-name-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text); min-width: 0; }
+        .footer .status-label { flex-shrink: 0; text-align: right; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+        .modal-sheet { background: var(--surface); width: 100%; max-width: 500px; border-radius: 18px 18px 0 0; padding: 20px 0; max-height: 75vh; display: flex; flex-direction: column; animation: slideUp 0.28s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-handle { width: 40px; height: 5px; background: var(--border); border-radius: 3px; margin: 0 auto 14px; }
+        .modal-title { font-size: 17px; font-weight: 700; text-align: center; margin-bottom: 12px; }
+        .modal-tabs { display: flex; gap: 8px; padding: 0 16px; margin-bottom: 10px; }
+        .modal-tab { flex: 1; height: 40px; border-radius: var(--btn-radius); border: 1px solid var(--border); background: var(--btn-bg); font-size: 13px; font-weight: 500; cursor: pointer; text-align: center; display: flex; align-items: center; justify-content: center; }
+        .modal-tab:active { background: var(--btn-active); }
+        .modal-tab.active { background: var(--primary); color: white; border-color: var(--primary); font-weight: 600; }
+        .modal-list { list-style: none; overflow-y: auto; flex: 1; padding: 0 16px; }
+        .modal-list li { padding: 15px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+        .modal-list li:active { background: var(--btn-bg); }
+        .modal-list li .track-name { flex: 1; }
+        .modal-close { display: block; width: 100%; padding: 14px; border: none; background: none; font-size: 16px; color: var(--text-secondary); cursor: pointer; border-top: 1px solid var(--border); margin-top: 8px; }
+        .settings-content { padding: 0 20px; }
+        .mode-btn { padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--btn-bg); font-size: 12px; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+        .mode-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .setting-item { margin-bottom: 10px; }
+        .setting-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--text); }
+        .setting-desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; display: none; }
+        .setting-item input[type="range"] { width: 100%; -webkit-appearance: none; height: 6px; background: var(--border); border-radius: 3px; outline: none; }
+        .setting-item input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; background: var(--primary); border-radius: 50%; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+        .toggle-switch { width: 51px; height: 31px; background: var(--border); border-radius: 16px; position: relative; cursor: pointer; flex-shrink: 0; }
+        .toggle-switch.on { background: #34c759; }
+        .toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; background: white; border-radius: 50%; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .toggle-switch.on::after { left: 22px; }
+        .alert-modal .modal-sheet { text-align: center; padding: 28px 20px; }
+        .alert-msg { font-size: 16px; margin-bottom: 20px; line-height: 1.5; }
+        .alert-btns { display: flex; gap: 10px; justify-content: center; }
+        .alert-btns .btn { flex: 0 1 auto; padding: 0 24px; height: 42px; }
+        .hidden-input { display: none; }
+        .waveform-bar { background: #000; border-radius: 8px; overflow: hidden; margin: 0 16px 6px; height: 80px; display: none; position: relative; }
+        .waveform-bar.show { display: block; }
+        .waveform-bar canvas { width: 100%; height: 100%; display: block; }
+        .params-row-2 { display: flex; gap: 10px; padding: 4px 16px 8px; background: var(--surface); flex-shrink: 0; border-bottom: 1px solid var(--border); }
+        .params-row-2 .param-item { font-size: 12px; }
+        .params-row-2 .param-item input { width: 38px; height: 26px; font-size: 12px; }
+		.sub-line.hidden-line { color: transparent !important; background: transparent !important; border-left-color: transparent !important; }
+
+        /* ========== 横屏适配 ========== */
+                @media (orientation: landscape) and (max-height: 500px) {
+            body { max-width: 100%; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+            .header { padding: 6px 12px; }
+            .header .title { font-size: 15px; }
+            .header .btn-settings { width: 30px; height: 30px; font-size: 15px; }
+            .progress-section { padding: 4px 12px 2px; }
+            .progress-time-row { margin-bottom: 2px; font-size: 11px; }
+            .progress-time-row .current-time { font-size: 13px; }
+            .progress-time-row .sentence-progress { font-size: 12px; }
+            .progress-bar-container { height: 4px; }
+            .params-row { padding: 4px 12px; gap: 6px; }
+            .params-row .param-item { font-size: 11px; }
+            .params-row .param-item input { width: 34px; height: 24px; font-size: 11px; }
+            .params-row-2 { padding: 2px 12px 4px; }
+            .waveform-bar { height: 50px; margin: 0 12px 2px; }
+            .controls-section { padding: 4px 12px; }
+            .btn-row { gap: 4px; margin-bottom: 4px; }
+            .btn { height: 32px; padding: 0 8px; font-size: 12px; }
+            .btn-play { font-size: 13px; }
+			.subtitle-area { margin: 4px 12px; padding: 4px 10px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+            .sub-line { padding: 4px 8px; font-size: 13px; margin-bottom: 1px; }
+            .sub-line.active-line { font-size: 15px; padding-left: 10px; }
+            .sub-line.prev-line, .sub-line.next-line { font-size: 12px; }
+            .footer { padding: 4px 12px; font-size: 11px; min-height: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header"><span class="title">🎧 跟读小助手 2.1</span><button class="btn-settings" id="btnSettings" title="设置">⚙️</button></div>
+    <div class="progress-section">
+        <div class="progress-time-row"><span class="current-time" id="currentTimeDisplay">00:00</span><span class="sentence-progress" id="sentenceProgress">-</span><span id="totalTimeDisplay">00:00</span></div>
+        <div class="progress-bar-container" id="progressBarContainer"><div class="progress-bar-fill" id="progressBarFill"></div></div>
+    </div>
+    <div class="params-row">
+        <div class="param-item"><span>🔁单句复读</span><input type="number" id="repeatCount" value="1" min="1" max="20" step="1"></div>
+        <div class="param-item"><span>🔄全文循环</span><input type="number" id="loopCount" value="1" min="1" max="20" step="1"></div>
+        <div class="param-item" style="flex:1;justify-content:flex-end;"><span id="currentModeLabel" style="font-weight:600;color:var(--primary);">跟读</span></div>
+    </div>
+    <div class="params-row-2" id="autoParamsRow" style="display:none;">
+        <div class="param-item" style="flex:1;"><span>📊阈值</span><input type="range" id="autoThreshold" min="1" max="30" value="5" step="1" style="flex:1;"><span id="autoThresholdVal" style="min-width:36px;text-align:right;">0.05</span></div>
+        <div class="param-item" style="flex:1;"><span>⏱️静音</span><input type="range" id="autoMinSilence" min="100" max="2000" value="770" step="10" style="flex:1;"><span id="autoMinSilenceVal" style="min-width:48px;text-align:right;">770ms</span></div>
+    </div>
+    <div class="waveform-bar" id="waveformBar"><canvas id="waveCanvas"></canvas></div>
+    <div class="controls-section">
+        <div class="btn-row">
+            <button class="btn" id="btnPrevSent">⏮ 上一句</button>
+            <button class="btn btn-play" id="btnPlay">▶️ 播放</button>
+            <button class="btn btn-stop" id="btnStop">⏹ 停止</button>
+            <button class="btn" id="btnGlobalPause" style="background:#88C9BB;color:white;border-color:#88C9BB;font-weight:600;font-size:12px;flex:0.8;">⏸</button>
+            <button class="btn" id="btnNextSent">⏭ 下一句</button>
+        </div>
+        <div class="btn-row">
+            <button class="btn" id="btnPrevTrack">⏪ 上一首</button>
+            <button class="btn" id="btnImport">📥 导入</button>
+            <button class="btn" id="btnOpenList">📋 列表</button>
+            <button class="btn" id="btnNextTrack">⏩ 下一首</button>
+        </div>
+    </div>
+    <div class="subtitle-area" id="subtitleArea"><div class="sub-placeholder" id="subtitlePlaceholder">📁 请点击「打开列表」加载音频</div></div>
+    <div class="footer"><span class="track-name-label" id="trackNameLabel">未加载</span><span class="status-label" id="statusLabel">就绪</span></div>
+    <input type="file" class="hidden-input" id="fileInputAudio" accept=".mp3,.wav,.ogg,.m4a,.srt,.vtt" multiple>
+    <input type="file" class="hidden-input" id="fileInputSRT" accept=".srt">
+    <input type="file" class="hidden-input" id="fileInputZip" accept=".zip">
+    <div class="modal-overlay" id="modalPlaylist" style="display:none;">
+        <div class="modal-sheet">
+            <div class="modal-handle"></div>
+            <div class="modal-title">📜 加载音频</div>
+            <div class="modal-tabs">
+                <button class="modal-tab active" data-tab="local-single">📁 本地音频</button>
+                <button class="modal-tab" data-tab="local-zip">📦 本地单元包</button>
+                <button class="modal-tab" data-tab="network">🌐 网络音频</button>
+            </div>
+            <ul class="modal-list" id="playlistItems"></ul>
+            <button class="modal-close" id="btnClosePlaylist">关闭</button>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modalTrackList" style="display:none;">
+        <div class="modal-sheet">
+            <div class="modal-handle"></div>
+            <div class="modal-title">📋 音频列表</div>
+            <div class="modal-list" id="trackListItems" style="padding:0;">
+                <div id="trackListPath" style="padding:10px 12px;background:var(--bg-secondary);border-bottom:1px solid var(--border);font-size:12px;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📁 未导入音频</div>
+                <ul id="trackListUl" style="margin:0;padding:0;"></ul>
+            </div>
+            <button class="modal-close" id="btnCloseTrackList">关闭</button>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modalSettings" style="display:none;">
+        <div class="modal-sheet" style="max-height:85vh;">
+            <div class="modal-handle"></div>
+            <div class="modal-title">⚙️ 参数设置</div>
+            <div class="settings-content" style="margin-bottom:8px;">
+                <div class="setting-label" style="margin-bottom:6px;">📚 学习模式</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;" id="modeSelector">
+					<button class="mode-btn active" data-mode="follow">跟读</button>
+                    <button class="mode-btn" data-mode="listen-trans">听后读译</button>
+                    <button class="mode-btn" data-mode="en-to-cn">英译中</button>
+                    <button class="mode-btn" data-mode="cn-to-en">中译英</button>
+                </div>
+            </div>
+            <div class="settings-content" style="gap:4px;">
+                <div class="setting-item"><div class="setting-label"><span>🎯 句前延时</span><span id="valLeadIn">150 ms</span></div><input type="range" id="sliderLeadIn" min="0" max="1000" step="10" value="150"></div>
+                <div class="setting-item"><div class="setting-label"><span>🎯 句后延时</span><span id="valTailOut">300 ms</span></div><input type="range" id="sliderTailOut" min="0" max="1000" step="10" value="300"></div>
+                <div class="setting-item"><div class="setting-label"><span>👣 播放速度</span><span id="valSpeed">1.0x</span></div><input type="range" id="sliderSpeed" min="5" max="20" step="1" value="10"></div>
+                <div class="setting-item"><div class="setting-label"><span>⏳ 等待倍数</span><span id="valWaitMultiplier">1.5x</span></div><input type="range" id="sliderWaitMultiplier" min="5" max="50" step="1" value="15"></div>
+				<div class="setting-item" id="adjustRow" style="display:none;"><div class="setting-label"><span>🎚️ 调整倍数</span><span id="valAdjustMultiplier">0.0x</span></div><input type="range" id="sliderAdjustMultiplier" min="0" max="3" step="0.1" value="0"></div>
+				<div class="setting-item"><div class="setting-label"><span>📱 屏幕常亮</span><div class="toggle-switch" id="toggleWakeLock"></div></div></div>
+            </div>
+            <button class="modal-close" id="btnCloseSettings">关闭</button>
+        </div>
+    </div>
+    <div class="modal-overlay alert-modal" id="modalAlert" style="display:none;">
+        <div class="modal-sheet">
+            <p class="alert-msg" id="alertMessage"></p>
+            <div class="alert-btns" id="alertBtns">
+                <button class="btn" id="alertBtnCancel">暂不需要</button>
+                <button class="btn btn-play" id="alertBtnConfirm">选择字幕</button>
+                <button class="btn btn-play" id="alertBtnOk" style="display:none;">确定</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+var NETWORK_BASE_URL = 'https://static-mp-da9d8dd8-b26e-4c2f-b338-2ed4012d6a22.next.bspapp.com/Dcloud_genduwenjian/';
+var NETWORK_INDEX_URL = NETWORK_BASE_URL + 'index.json';
+(function() {
+    const audio = new Audio();
+    let playlist = [], currentTrackIndex = -1, subtitleEntries = [], currentSubIndex = 0, currentImportPath = '';
+    let repeatCountTotal = 1, repeatCountCurrent = 0, fullLoopTotal = 1, fullLoopCurrent = 0;
+    let isUserSeeking = false, waitTimer = null, wakeLockObj = null;
+    let activeTab = 'local-single';
+    let phase = 'idle'; // 'idle' | 'playing' | 'waiting'  统一控制各模式的播放/等待状态
+    let listenTransPass = 1; // 1=首遍(无字幕) | 2=二遍(双语)  仅听后读译模式使用
+    const defaultSettings = { leadIn: 150, tailOut: 300, speed: 1.0, waitMultiplier: 2.0, wakeLock: false, repeatCount: 1, fullLoopCount: 1 };
+    let settings = { ...defaultSettings };
+
+    function saveSettings() {
+        const toSave = { currentMode, leadIn: settings.leadIn, tailOut: settings.tailOut, speed: settings.speed, waitMultiplier: settings.waitMultiplier, adjustMultiplier: settings.adjustMultiplier||0, wakeLock: settings.wakeLock, repeatCount: repeatCountTotal, fullLoopCount: fullLoopTotal };
+        try { localStorage.setItem('readalong-settings', JSON.stringify(toSave)); } catch (e) {}
+    }
+    function loadSettings() {
+        try { const s = JSON.parse(localStorage.getItem('readalong-settings')); if (s) { if (typeof s.currentMode==='string'&&modeDefaults[s.currentMode]) currentMode=s.currentMode; if (typeof s.leadIn==='number') settings.leadIn=s.leadIn; if (typeof s.tailOut==='number') settings.tailOut=s.tailOut; if (typeof s.speed==='number') settings.speed=s.speed; if (typeof s.waitMultiplier==='number') settings.waitMultiplier=s.waitMultiplier; if (typeof s.adjustMultiplier==='number') settings.adjustMultiplier=s.adjustMultiplier; if (typeof s.wakeLock==='boolean') settings.wakeLock=s.wakeLock; if (typeof s.repeatCount==='number') repeatCountTotal=s.repeatCount; if (typeof s.fullLoopCount==='number') fullLoopTotal=s.fullLoopCount; } } catch (e) {}
+    }
+
+    let networkIndexData = null, networkLoaded = false;
+    function beautifyName(n) { if (networkIndexData?.mapping?.[n]) return networkIndexData.mapping[n]; return n.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()); }
+    function loadNetworkIndex(cb) { if (networkLoaded) { cb(networkIndexData); return; } setStatus('正在加载目录...'); fetch(NETWORK_INDEX_URL+'?t='+Date.now()).then(r=>r.json()).then(d=>{networkIndexData=d;networkLoaded=true;setStatus('就绪');cb(d);}).catch(()=>{setStatus('索引加载失败');showToast('❌ 无法加载音频目录');cb(null);}); }
+
+    const $ = (id) => document.getElementById(id);
+
+    // ==================== 多模式系统 ====================
+        const modeDefaults = {
+        'follow':        { leadIn: 150, tailOut: 300, waitMultiplier: 1.5, adjustMultiplier: 0 },
+        'listen-trans':  { leadIn: 150, tailOut: 300, waitMultiplier: 1.5, adjustMultiplier: 0 },
+        'en-to-cn':      { leadIn: 100, tailOut: 200, waitMultiplier: 1.5, adjustMultiplier: 0 },
+        'cn-to-en':      { leadIn: 100, tailOut: 200, waitMultiplier: 1.5, adjustMultiplier: 0 }
+    };
+    const modeNames = { 'follow':'跟读','listen-trans':'听后读译','en-to-cn':'英译中','cn-to-en':'中译英' };
+    let currentMode = 'follow', globalPaused = false, pauseSnapshot = null;
+    let translateTimer = null, translateStartTime = 0, translateDuration = 10, timerRAF = null;
+
+    function getSubLines(e) { if(!e?.text) return {en:'',cn:''}; const l=e.text.split('\n').filter(line=>line.trim()); if(l.length===0) return {en:'',cn:''}; if(l.length===1) return {en:l[0],cn:''}; return {en:l[0],cn:l[1]}; }
+    function getDisplayText(e,m) { if(!e) return ''; const {en,cn}=getSubLines(e); switch(m){case'listen-repeat':case'listen-trans':return'';case'en-to-cn':return en;case'cn-to-en':return cn;default:return cn?en+'\n'+cn:en;} }
+    function updateSubtitleForMode() { if(!subtitleEntries.length) return; renderSubtitles(currentSubIndex, getDisplayText(subtitleEntries[currentSubIndex],currentMode)); }
+    function clearTranslateTimer() { if(timerRAF){cancelAnimationFrame(timerRAF);timerRAF=null;} translateTimer=null; }
+    function onTranslateTimeout() { 
+        setStatus('⏰ 时间到'); 
+        handleTranslatePlay();
+    }
+    function startTranslateTimer() { clearTranslateTimer();             const sub = subtitleEntries[currentSubIndex];
+            const totalMultiplier = settings.waitMultiplier + (settings.adjustMultiplier || 0);
+            translateDuration = Math.max(1, (sub.end - sub.start) * totalMultiplier); if(translateDuration===0){setStatus('等待手动确认...');return;} translateStartTime=Date.now(); setStatus('请在 '+translateDuration.toFixed(1)+' 秒内口译...'); updateTranslateTimer(); }
+    function updateTranslateTimer() { const r=Math.max(0,translateDuration-(Date.now()-translateStartTime)/1000); if(r<=0){clearTranslateTimer();onTranslateTimeout();}else{timerRAF=requestAnimationFrame(updateTranslateTimer);} }
+
+           function switchMode(mode) {
+        stopAllTimers(); clearTranslateTimer(); 
+        audio.pause(); 
+        audio.currentTime = 0;
+        currentTimeDisplay.textContent='00:00';
+        progressBarFill.style.width='0%';
+        btnPlay.textContent='▶️ 播放';
+        phase='idle';listenTransPass=1;
+        currentMode = mode;
+        const def = modeDefaults[mode];
+        settings.leadIn = def.leadIn; settings.tailOut = def.tailOut; settings.waitMultiplier = def.waitMultiplier;
+        $('sliderLeadIn').value = def.leadIn; $('valLeadIn').textContent = def.leadIn+' ms';
+        $('sliderTailOut').value = def.tailOut; $('valTailOut').textContent = def.tailOut+' ms';
+        $('sliderWaitMultiplier').value = Math.round(def.waitMultiplier*10); $('valWaitMultiplier').textContent = def.waitMultiplier.toFixed(1)+'x';
+        $('sliderAdjustMultiplier').value = def.adjustMultiplier || 0;
+        $('valAdjustMultiplier').textContent = (def.adjustMultiplier || 0).toFixed(1) + 'x';
+        const isTranslate = mode === 'en-to-cn' || mode === 'cn-to-en';
+        $('adjustRow').style.display = isTranslate ? 'block' : 'none';
+        currentSubIndex = 0; repeatCountCurrent = 0; fullLoopCurrent = 0;
+        subtitleArea.innerHTML='';
+        subtitlePlaceholder.style.display='none';
+        if(mode==='listen-trans'){
+            subtitlePlaceholder.style.display='flex';
+            subtitlePlaceholder.textContent='点击播放开始';
+        } else if(mode==='en-to-cn'||mode==='cn-to-en'){
+            if(subtitleEntries.length) {
+                renderSubtitles(0, getDisplayText(subtitleEntries[0],mode));
+            }
+        } else {
+                if(subtitleEntries.length) updateSubtitleForMode();
+            }
+        updateSentenceProgress();
+        $('currentModeLabel').textContent = modeNames[mode];
+        setStatus('切换到：'+modeNames[mode]);
+        document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+        const ab = document.querySelector(`[data-mode="${mode}"]`); if(ab) ab.classList.add('active');
+        saveSettings();
+    }
+    $('modeSelector').addEventListener('click', e => { if(e.target.classList.contains('mode-btn')) { console.log('切换模式:', e.target.dataset.mode); switchMode(e.target.dataset.mode); } });
+
+    const btnPlay=$('btnPlay'),btnStop=$('btnStop'),btnPrevSent=$('btnPrevSent'),btnNextSent=$('btnNextSent'),btnPrevTrack=$('btnPrevTrack'),btnNextTrack=$('btnNextTrack'),btnImport=$('btnImport'),btnOpenList=$('btnOpenList'),btnSettings=$('btnSettings');
+    const btnGlobalPause=$('btnGlobalPause');
+    btnGlobalPause.addEventListener('click',()=>{
+        if(!globalPaused){globalPaused=true;pauseSnapshot={currentSubIndex,audioTime:audio.currentTime,audioPaused:audio.paused,phase};stopAllTimers();clearTranslateTimer();audio.pause();btnGlobalPause.textContent='▶️';btnGlobalPause.style.background='#34c759';setStatus('⏸ 手动暂停');}
+        else{globalPaused=false;if(pauseSnapshot){audio.currentTime=pauseSnapshot.audioTime;phase=pauseSnapshot.phase;if(!pauseSnapshot.audioPaused)audio.play();}pauseSnapshot=null;btnGlobalPause.textContent='⏸';btnGlobalPause.style.background='#88C9BB';setStatus('▶️ 继续');}
+    });
+
+    const currentTimeDisplay=$('currentTimeDisplay'),totalTimeDisplay=$('totalTimeDisplay'),sentenceProgress=$('sentenceProgress'),progressBarFill=$('progressBarFill'),progressBarContainer=$('progressBarContainer'),subtitleArea=$('subtitleArea'),subtitlePlaceholder=$('subtitlePlaceholder'),repeatCountInput=$('repeatCount'),loopCountInput=$('loopCount');
+
+    function formatTime(s) { if(isNaN(s)||s<0||!isFinite(s)) s=0; const m=Math.floor(s/60),sec=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0'); }
+    function timeToSeconds(s) { const p=s.split(':'); if(p.length===3) return parseFloat(p[0])*3600+parseFloat(p[1])*60+parseFloat(p[2].replace(',','.')); return 0; }
+    function setStatus(m) { $('statusLabel').textContent = m; }
+    function updateSentenceProgress() { sentenceProgress.textContent = subtitleEntries.length ? (currentSubIndex+1)+'/'+subtitleEntries.length : '-'; }
+    function showAlert(m,sc,sf,oc,of) { const a=$('modalAlert'),me=$('alertMessage'),bc=$('alertBtnCancel'),bf=$('alertBtnConfirm'),bo=$('alertBtnOk'); me.textContent=m; bc.style.display=sc?'':'none'; bf.style.display=sf?'':'none'; bo.style.display=(!sc&&!sf)?'':'none'; bc.textContent=sc?(oc?'暂不需要':'取消'):''; bf.textContent=sf?(of?'选择字幕':'确定'):''; bc.onclick=()=>{hideModal('modalAlert');if(oc)oc();}; bf.onclick=()=>{hideModal('modalAlert');if(of)of();}; bo.onclick=()=>{hideModal('modalAlert');}; a.style.display='flex'; }
+    function showToast(m,d=2000) { const a=$('modalAlert'),me=$('alertMessage'),bo=$('alertBtnOk'); me.textContent=m; $('alertBtnCancel').style.display='none'; $('alertBtnConfirm').style.display='none'; bo.style.display=''; bo.textContent='确定'; bo.onclick=()=>{hideModal('modalAlert');}; a.style.display='flex'; if(d>0) setTimeout(()=>hideModal('modalAlert'),d); }
+    function showModal(id) { $(id).style.display='flex'; }
+    function hideModal(id) { $(id).style.display='none'; }
+
+    function parseSRT(t) { const e=[]; t.trim().replace(/\r\n/g,'\n').split(/\n\n+/).forEach(b=>{ const l=b.trim().split('\n'); if(l.length<2) return; const m=l[1].match(/(\d{2}:\d{2}:\d{2}[.,]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[.,]\d{3})/); if(!m) return; e.push({start:timeToSeconds(m[1]),end:timeToSeconds(m[2]),text:l.slice(2).join('\n').trim()}); }); return e; }
+
+	function renderSubtitles(ai, displayText) {
+        subtitlePlaceholder.style.display='none'; subtitleArea.innerHTML='';
+        if(!subtitleEntries.length) { subtitlePlaceholder.style.display='flex'; subtitlePlaceholder.textContent='（仅音频，未检测到字幕）'; updateSentenceProgress(); return; }
+        const ml=Math.floor(subtitleArea.clientHeight/48), ac=Math.max(0,ml-2);
+        if(ai>0) { const d=document.createElement('div'); d.className='sub-line prev-line'; d.innerHTML = subtitleEntries[ai-1].text.replace(/\n/g, '<br>'); subtitleArea.appendChild(d); }
+                const ad=document.createElement('div'); ad.className='sub-line active-line'; 
+        const textToShow = (displayText !== undefined ? displayText : subtitleEntries[ai].text);
+        ad.innerHTML = textToShow.replace(/\n/g, '<br>'); 
+        ad.id='activeSubLine'; 
+        if(textToShow === '') { ad.innerHTML='&nbsp;'; ad.style.minHeight='48px'; }
+        subtitleArea.appendChild(ad);
+		for(let i=ai+1;i<=Math.min(subtitleEntries.length-1,ai+ac);i++) { 
+            const d=document.createElement('div'); 
+            d.className='sub-line next-line'; 
+            d.innerHTML = subtitleEntries[i].text.replace(/\n/g, '<br>');
+            if(currentMode !== 'follow') d.style.opacity = '0';
+            subtitleArea.appendChild(d); 
+        }
+        updateSentenceProgress();
+        setStatus('['+modeNames[currentMode]+'] 第'+(ai+1)+'/'+subtitleEntries.length+'句');
+    }
+        
+    let resizeDebounce=null; window.addEventListener('resize',()=>{if(subtitleEntries.length){clearTimeout(resizeDebounce);resizeDebounce=setTimeout(()=>updateSubtitleForMode(),200);}});
+
+    function updateTrackButtons() { const h=playlist.length>0,s=playlist.length<=1; btnPrevTrack.disabled=!h||s; btnNextTrack.disabled=!h; }
+    function addToPlaylist(i) { playlist.push(i); updateTrackButtons(); }
+    function clearPlaylist() { playlist=[]; currentTrackIndex=-1; updateTrackButtons(); }
+
+    function loadTrack(index) {
+        if(!playlist.length) return;
+        if(index<0) index=0; if(index>=playlist.length) index=playlist.length-1;
+        currentTrackIndex=index; const track=playlist[index];
+        stopAllTimers(); clearTranslateTimer();phase='idle';listenTransPass=1;
+        audio.pause(); audio.src=''; subtitleEntries=[]; currentSubIndex=0; repeatCountCurrent=0; fullLoopCurrent=0;
+        if(autoEnabled) { autoEnabled=false; waveformBar.classList.remove('show'); autoParamsRow.style.display='none'; }
+        subtitleArea.innerHTML=''; subtitlePlaceholder.style.display='flex'; subtitlePlaceholder.textContent='⏳ 加载中...';
+        currentTimeDisplay.textContent='00:00'; totalTimeDisplay.textContent='00:00'; progressBarFill.style.width='0%'; sentenceProgress.textContent='-'; btnPlay.textContent='▶️ 播放';
+        if(track.mp3Blob) { audio.src=URL.createObjectURL(track.mp3Blob); } else if(track.mp3Url) { audio.src=track.mp3Url; }
+        audio.load();
+        if(track.srtBlob) { const r=new FileReader(); r.onload=(e)=>{subtitleEntries=parseSRT(e.target.result);onTrackLoaded();}; r.readAsText(track.srtBlob); }
+        else if(track.srtUrl) { fetch(track.srtUrl).then(r=>r.text()).then(t=>{subtitleEntries=parseSRT(t);onTrackLoaded();}).catch(()=>{subtitleEntries=[];onTrackLoaded();}); }
+        else { if(track.mp3Blob){const r=new FileReader();r.onload=async(e)=>{const ok=await initAutoMode(e.target.result,0);if(!ok){subtitleEntries=[];onTrackLoaded();}};r.readAsArrayBuffer(track.mp3Blob);}else if(track.mp3Url){fetch(track.mp3Url).then(r=>r.arrayBuffer()).then(async(b)=>{const ok=await initAutoMode(b,0);if(!ok){subtitleEntries=[];onTrackLoaded();}}).catch(()=>{subtitleEntries=[];onTrackLoaded();});}else{subtitleEntries=[];onTrackLoaded();} }
+    }
+     function onTrackLoaded() {
+        const hasSubs=subtitleEntries.length>0;
+        clearTranslateTimer();
+        currentSubIndex=0;repeatCountCurrent=0;fullLoopCurrent=0;phase='idle';listenTransPass=1;
+        if(hasSubs){
+            btnPrevSent.disabled=false; btnNextSent.disabled=false;
+            if(currentMode==='listen-trans'){
+                // 听后读译：不显示字幕
+                subtitlePlaceholder.style.display='flex';
+                subtitlePlaceholder.textContent='点击播放开始';
+                updateSentenceProgress();
+                        } else if(currentMode==='en-to-cn'||currentMode==='cn-to-en'){
+                // 互译模式：显示单语字幕，等待用户点播放
+                updateSubtitleForMode();
+                setStatus('✅ 就绪，点击播放开始口译');
+            } else {
+                updateSubtitleForMode();
+            }
+            setStatus('✅ 就绪');
+        } else {
+            btnPrevSent.disabled=true;btnNextSent.disabled=true;
+            subtitleArea.innerHTML='';subtitlePlaceholder.style.display='flex';
+            subtitlePlaceholder.textContent='（仅音频，未检测到字幕）';updateSentenceProgress();setStatus('📻 纯音频模式');
+        }
+        const dur=audio.duration; totalTimeDisplay.textContent=(isFinite(dur)&&!isNaN(dur))?formatTime(dur):'00:00';
+        const track=playlist[currentTrackIndex]; $('trackNameLabel').textContent=track?(track.name||'未知音频'):'未加载';
+        updateTrackButtons();
+    }
+
+    // ========== 核心时间控制：相位状态机 ==========
+    // phase: 'idle' | 'playing' | 'waiting'
+    // 所有句子边界检测统一由 timeupdate 事件触发 handleSentenceEnd()
+
+    function handleSentenceEnd() {
+        // 在所有模式中，当播放到句子末尾时触发
+        if(!subtitleEntries.length||phase!=='playing') return;
+        audio.pause();btnPlay.textContent='▶️ 播放';phase='waiting';
+        stopAllTimers();
+
+        if(currentMode==='follow') {
+            // 跟读模式：暂停等待跟读，超时后复读或切句
+            const sub=subtitleEntries[currentSubIndex];
+            const waitTime=Math.max(800,(sub.end-sub.start)*settings.waitMultiplier*1000);
+            setStatus('⏳ 等待跟读 ('+(waitTime/1000).toFixed(1)+'秒)...');
+            waitTimer=setTimeout(()=>handleFollowNext(),waitTime);
+        } else if(currentMode==='listen-trans') {
+            if(listenTransPass===1) {
+                // 首遍播放结束：等待跟读，超时后进入二遍（双语）
+                const sub=subtitleEntries[currentSubIndex];
+                const waitTime=Math.max(800,(sub.end-sub.start)*settings.waitMultiplier*1000);
+                setStatus('⏳ 等待跟读 ('+(waitTime/1000).toFixed(1)+'秒)...');
+                waitTimer=setTimeout(()=>handleListenTransSecondPass(),waitTime);
+            } else {
+                // 二遍播放结束：暂停2秒后自动下一句
+                listenTransPass=1;
+                if(currentSubIndex<subtitleEntries.length-1){
+                    setStatus('⏳ 暂停2秒...');
+                    waitTimer=setTimeout(()=>handleListenTransNext(),2000);
+                } else {
+                    handleFullLoopOrEnd();
+                }
+            }
+        } else if(currentMode==='en-to-cn'||currentMode==='cn-to-en') {
+            // 互译模式：播放结束，1秒缓冲后自动下一句
+            if(currentSubIndex<subtitleEntries.length-1){
+                setStatus('⏳ 准备下一句...');
+                waitTimer=setTimeout(()=>handleTranslateNext(),1000);
+            } else {
+                handleFullLoopOrEnd();
+            }
+        }
+    }
+
+    // 跟读模式：复读或切句（重构版——状态机）
+    // 流程：当前句播放完 → 等待跟读 → [复读当前句] → 切下一句 → ... → 全文所有句完成 → 全文循环
+    function handleFollowNext() {
+        if(repeatCountCurrent<repeatCountTotal-1) {
+            // 单句复读：当前句还需要复读
+            repeatCountCurrent++;
+            const s=subtitleEntries[currentSubIndex];
+            if(!s){ console.warn('handleFollowNext: subtitleEntries[currentSubIndex] is null'); return; }
+            let t=s.start-settings.leadIn/1000;if(t<0)t=0;
+            startPlayback(t,'🔄 复读 '+(repeatCountCurrent+1)+'/'+repeatCountTotal);
+        } else {
+            // 当前句复读完毕，准备切下一句
+            repeatCountCurrent=0;
+            if(currentSubIndex<subtitleEntries.length-1) {
+                // 还有下一句，切过去
+                currentSubIndex++;
+                updateSubtitleForMode();updateSentenceProgress();
+                const s=subtitleEntries[currentSubIndex];
+                if(!s){ console.warn('handleFollowNext: next subtitle is null'); return; }
+                let t=s.start-settings.leadIn/1000;if(t<0)t=0;
+                startPlayback(t,'▶️ 第'+(currentSubIndex+1)+'句');
+            } else {
+                // 全文所有句子播放完毕，处理全文循环
+                handleFullLoopOrEnd();
+            }
+        }
+    }
+
+    // 听后读译：二遍播放（双语字幕）
+    function handleListenTransSecondPass() {
+        listenTransPass=2;
+        const sub=subtitleEntries[currentSubIndex];
+        const {en,cn}=getSubLines(sub);
+        renderSubtitles(currentSubIndex,cn?en+'\n'+cn:en);
+        let t=sub.start-settings.leadIn/1000;if(t<0)t=0;
+        startPlayback(t,'🔄 跟读中');
+    }
+
+    // 听后读译：下一句
+    function handleListenTransNext() {
+        currentSubIndex++;repeatCountCurrent=0;
+        subtitlePlaceholder.style.display='none';
+        renderSubtitles(currentSubIndex,'');
+        updateSentenceProgress();
+        const s=subtitleEntries[currentSubIndex];
+        let t=s.start-settings.leadIn/1000;if(t<0)t=0;
+        startPlayback(t,'▶️ 第'+(currentSubIndex+1)+'句');
+    }
+
+    // 互译模式：播放音频+显示双语
+    function handleTranslatePlay() {
+        const sub=subtitleEntries[currentSubIndex];
+        const {en,cn}=getSubLines(sub);
+        renderSubtitles(currentSubIndex,cn?en+'\n'+cn:en);
+        let t=sub.start-settings.leadIn/1000;if(t<0)t=0;
+        startPlayback(t,'▶️ 播放中');
+    }
+
+    // 互译模式：下一句（显示单语+启动计时）
+    function handleTranslateNext() {
+        currentSubIndex++;repeatCountCurrent=0;
+        updateSubtitleForMode();updateSentenceProgress();
+        const sub=subtitleEntries[currentSubIndex];
+        const totalMultiplier=settings.waitMultiplier+(settings.adjustMultiplier||0);
+        translateDuration=Math.max(1,(sub.end-sub.start)*totalMultiplier);
+        translateStartTime=Date.now();
+        setStatus('请在 '+translateDuration.toFixed(1)+' 秒内口译...');
+        updateTranslateTimer();
+    }
+
+    // 全文循环或结束处理（重构版）
+    // 全文循环内嵌套单句复读：全文循环 N 次，每次全文中的每句复读 M 次
+    function handleFullLoopOrEnd() {
+        fullLoopCurrent++;
+        if(fullLoopCurrent<fullLoopTotal) {
+            // 开始新一轮全文循环：从第一句重新开始
+            currentSubIndex=0;repeatCountCurrent=0;
+            audio.currentTime=0;
+            updateSubtitleForMode();updateSentenceProgress();
+            startPlayback(0,'🔄 全文循环 '+fullLoopCurrent+'/'+fullLoopTotal);
+        } else {
+            // 全文循环全部完成
+            fullLoopCurrent=0;phase='idle';
+            btnPlay.textContent='▶️ 播放';setStatus('✅ 本音频结束');
+            autoNextTrack();
+        }
+    }
+
+    // 统一的播放启动函数
+    function startPlayback(fromTime,statusMsg) {
+        audio.currentTime=fromTime;
+        phase='playing';btnPlay.textContent='⏸ 暂停';
+        setStatus(statusMsg);
+        audio.play().catch(()=>{phase='idle';setStatus('播放失败');});
+    }
+
+    function stopAllTimers() {
+        if(waitTimer){clearTimeout(waitTimer);waitTimer=null;}
+    }
+    function autoNextTrack() { if(playlist.length<=1) return; if(currentTrackIndex>=playlist.length-1){showToast('🎵 这是最后一首，已回到第一首');loadTrack(0);}else{loadTrack(currentTrackIndex+1);} audio.onloadeddata=()=>{audio.play();btnPlay.textContent='⏸ 暂停';}; }
+
+    audio.addEventListener('loadedmetadata',()=>{const d=audio.duration;totalTimeDisplay.textContent=(isFinite(d)&&!isNaN(d))?formatTime(d):'00:00';});
+    audio.addEventListener('durationchange',()=>{const d=audio.duration;if(isFinite(d)&&!isNaN(d)&&d>0)totalTimeDisplay.textContent=formatTime(d);});
+    audio.addEventListener('timeupdate',()=>{
+        if(isUserSeeking) return;
+        const ct=audio.currentTime,dur=audio.duration;
+        if(totalTimeDisplay.textContent==='00:00'&&isFinite(dur)&&!isNaN(dur)&&dur>0) totalTimeDisplay.textContent=formatTime(dur);
+        currentTimeDisplay.textContent=formatTime(ct); if(dur>0) progressBarFill.style.width=(ct/dur*100)+'%';
+        // 句子边界检测：仅当 phase='playing' 时处理
+        if(phase==='playing'&&subtitleEntries.length&&currentSubIndex<subtitleEntries.length){
+            const rb=subtitleEntries[currentSubIndex].end+settings.tailOut/1000;
+            if(ct>=rb) handleSentenceEnd();
+        }
+        updateAutoPlayhead();
+    });
+    audio.addEventListener('ended',()=>{btnPlay.textContent='▶️ 播放';phase='idle';setStatus('播放完毕');});
+    audio.addEventListener('error',()=>{setStatus('❌ 音频加载失败');btnPlay.textContent='▶️ 播放';phase='idle';});
+
+        btnPlay.addEventListener('click',()=>{
+        if(globalPaused) { setStatus('请先点击继续'); return; }
+        if(!audio.src&&!playlist.length) { setStatus('请先加载音频'); return; }
+        // 互译模式：点击播放启动计时，超时后自动播放音频+显示双语
+        if(currentMode==='en-to-cn'||currentMode==='cn-to-en') {
+            if(audio.paused) {
+                clearTranslateTimer();
+                const sub=subtitleEntries[currentSubIndex];
+                const totalMultiplier=settings.waitMultiplier+(settings.adjustMultiplier||0);
+                translateDuration=Math.max(1,(sub.end-sub.start)*totalMultiplier);
+                translateStartTime=Date.now();
+                phase='idle';btnPlay.textContent='⏸ 暂停';
+                setStatus('⏳ 请在 '+translateDuration.toFixed(1)+' 秒内口译...');
+                updateTranslateTimer();
+            } else {
+                stopAllTimers();clearTranslateTimer();audio.pause();
+                btnPlay.textContent='▶️ 播放';phase='idle';setStatus('⏸ 已暂停');
+            }
+            return;
+        }
+        // 听后读译模式：手动播放，首遍无字幕
+        if(currentMode==='listen-trans') {
+            if(audio.paused) {
+                stopAllTimers();clearTranslateTimer();
+                listenTransPass=1;
+                subtitlePlaceholder.style.display='none';
+                renderSubtitles(currentSubIndex,'');
+                const sub=subtitleEntries[currentSubIndex];
+                let t=sub.start-settings.leadIn/1000;if(t<0)t=0;
+                startPlayback(t,'▶️ 播放中');
+            } else {
+                stopAllTimers();audio.pause();btnPlay.textContent='▶️ 播放';
+                phase='idle';setStatus('⏸ 已暂停');
+            }
+            return;
+        }
+        // 跟读模式：播放/暂停
+        if(audio.paused) {
+            if(phase==='waiting'){
+                // 用户在等待期间点击播放：取消等待，立即复读当前句
+                stopAllTimers();
+                const s=subtitleEntries[currentSubIndex];
+                let t=s.start-settings.leadIn/1000;if(t<0)t=0;
+                startPlayback(t,'▶️ 播放中');
+                return;
+            }
+            if(audio.currentTime===0&&subtitleEntries.length){
+                currentSubIndex=0;repeatCountCurrent=0;fullLoopCurrent=0;
+                updateSubtitleForMode();updateSentenceProgress();
+            }
+            startPlayback(audio.currentTime,'▶️ 播放中');
+        } else {
+            stopAllTimers();audio.pause();btnPlay.textContent='▶️ 播放';
+            phase='idle';setStatus('⏸ 已暂停');
+        }
+    });
+    btnStop.addEventListener('click',()=>{
+        globalPaused=false;btnGlobalPause.textContent='⏸';btnGlobalPause.style.background='#88C9BB';
+        stopAllTimers();clearTranslateTimer();audio.pause();audio.currentTime=0;
+        currentTimeDisplay.textContent='00:00';progressBarFill.style.width='0%';
+        btnPlay.textContent='▶️ 播放';phase='idle';listenTransPass=1;
+        if(subtitleEntries.length){
+            currentSubIndex=0;repeatCountCurrent=0;fullLoopCurrent=0;subtitleArea.innerHTML='';
+            if(currentMode==='listen-trans'){
+                subtitlePlaceholder.style.display='flex';subtitlePlaceholder.textContent='点击播放开始';
+            } else if(currentMode==='en-to-cn'||currentMode==='cn-to-en'){
+                updateSubtitleForMode();
+            } else { renderSubtitles(0); }
+        }
+        setStatus('⏹ 已停止');
+    });
+    btnPrevSent.addEventListener('click',()=>{
+        if(!subtitleEntries.length)return;
+        stopAllTimers();clearTranslateTimer();phase='idle';listenTransPass=1;
+        if(currentSubIndex>0){
+            currentSubIndex--;repeatCountCurrent=0;
+            audio.currentTime=Math.max(0,subtitleEntries[currentSubIndex].start);
+            if(currentMode==='listen-trans'){
+                subtitlePlaceholder.style.display='flex';subtitlePlaceholder.textContent='点击播放开始';
+            } else { updateSubtitleForMode();updateSentenceProgress(); }
+            if(audio.paused){startPlayback(audio.currentTime,'▶️ 第'+(currentSubIndex+1)+'句');}
+        }
+    });
+    btnNextSent.addEventListener('click',()=>{
+        if(!subtitleEntries.length)return;
+        stopAllTimers();clearTranslateTimer();phase='idle';listenTransPass=1;
+        if(currentSubIndex<subtitleEntries.length-1){
+            currentSubIndex++;repeatCountCurrent=0;
+            audio.currentTime=Math.max(0,subtitleEntries[currentSubIndex].start);
+            if(currentMode==='listen-trans'){
+                subtitlePlaceholder.style.display='flex';subtitlePlaceholder.textContent='点击播放开始';
+            } else { updateSubtitleForMode();updateSentenceProgress(); }
+            if(audio.paused){startPlayback(audio.currentTime,'▶️ 第'+(currentSubIndex+1)+'句');}
+        }
+    });
+    btnPrevTrack.addEventListener('click',()=>{if(globalPaused)return;if(playlist.length<=1)return;stopAllTimers();clearTranslateTimer();phase='idle';listenTransPass=1;let ni=currentTrackIndex-1;if(ni<0)ni=playlist.length-1;loadTrack(ni);audio.onloadeddata=()=>{audio.play();btnPlay.textContent='⏸ 暂停';};});
+    btnNextTrack.addEventListener('click',()=>{if(globalPaused)return;if(!playlist.length)return;stopAllTimers();clearTranslateTimer();phase='idle';listenTransPass=1;if(currentTrackIndex>=playlist.length-1){showToast('🎵 这是最后一首，已回到第一首');loadTrack(0);}else{loadTrack(currentTrackIndex+1);}audio.onloadeddata=()=>{audio.play();btnPlay.textContent='⏸ 暂停';};});
+
+    btnImport.addEventListener('click',()=>{renderPlaylistUI();showModal('modalPlaylist');});
+    btnOpenList.addEventListener('click',()=>{renderTrackListUI();showModal('modalTrackList');});
+    $('btnCloseTrackList').addEventListener('click',()=>hideModal('modalTrackList'));
+    $('modalTrackList').addEventListener('click',e=>{if(e.target===$('modalTrackList'))hideModal('modalTrackList');});
+    function renderTrackListUI(){
+        const pathDiv=$('trackListPath');
+        const ul=$('trackListUl');
+        ul.innerHTML='';
+        if(playlist.length===0){
+            pathDiv.textContent='📁 未导入音频';
+            const li=document.createElement('li');
+            li.style.cssText='text-align:center;color:var(--text-tertiary);padding:20px;font-size:13px;';
+            li.textContent='暂无导入的音频';
+            ul.appendChild(li);
+        }else{
+            pathDiv.textContent='📁 '+currentImportPath;
+            playlist.forEach((t,i)=>{
+                const li=document.createElement('li');
+                li.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.2s;';
+                li.innerHTML='<span>'+(i===currentTrackIndex?'🔊':'🎵')+'</span><span class="track-name">'+(t.name||'音频'+(i+1))+'</span>';
+                li.onclick=()=>{
+                    hideModal('modalTrackList');
+                    loadTrack(i);
+                    audio.onloadeddata=()=>{audio.play();btnPlay.textContent='⏸ 暂停';};
+                };
+                li.onmouseenter=()=>{li.style.background='var(--bg-secondary)';};
+                li.onmouseleave=()=>{li.style.background='';};
+                ul.appendChild(li);
+            });
+        }
+    }
+    $('btnClosePlaylist').addEventListener('click',()=>hideModal('modalPlaylist'));
+    $('modalPlaylist').addEventListener('click',e=>{if(e.target===$('modalPlaylist'))hideModal('modalPlaylist');});
+
+    function renderPlaylistUI() {
+        document.querySelectorAll('.modal-tab').forEach(tab=>{tab.classList.remove('active');if(tab.dataset.tab===activeTab)tab.classList.add('active');tab.onclick=()=>{activeTab=tab.dataset.tab;networkPath=[];renderPlaylistUI();};});
+        const ul=$('playlistItems');ul.innerHTML='';
+        if(activeTab==='local-single'){const li=document.createElement('li');li.innerHTML='<span>📁</span><span class="track-name">选择本地音频...</span>';li.onclick=loadLocalSingle;ul.appendChild(li);}
+        else if(activeTab==='local-zip'){const li=document.createElement('li');li.innerHTML='<span>📦</span><span class="track-name">导入本地单元包 (ZIP)...</span>';li.onclick=loadLocalZip;ul.appendChild(li);}
+        else if(activeTab==='network'){const bc=document.createElement('li');bc.style.cssText='display:flex;align-items:center;gap:4px;padding:10px 12px;font-size:13px;color:var(--primary);border-bottom:1px solid var(--border);';bc.innerHTML='<span id="netBreadcrumb" style="cursor:pointer;">🌐 根目录</span>';ul.appendChild(bc);const ll=document.createElement('li');ll.id='netLoading';ll.style.cssText='text-align:center;color:var(--text-tertiary);padding:20px;';ll.textContent='⏳ 加载目录中...';ul.appendChild(ll);loadNetworkIndex(function(d){const le=document.getElementById('netLoading');if(le)le.remove();if(!d){const el=document.createElement('li');el.style.cssText='text-align:center;color:red;padding:20px;';el.textContent='❌ 加载失败';ul.appendChild(el);return;}networkPath=[];renderNetworkLevel(ul,[],d.tree);});}
+        if(playlist.length&&activeTab!=='network'){const dv=document.createElement('li');dv.textContent='── 当前播放列表 ──';dv.style.cssText='text-align:center;color:var(--text-tertiary);font-size:12px;pointer-events:none;';ul.appendChild(dv);playlist.forEach((t,i)=>{const li=document.createElement('li');li.innerHTML='<span>'+(i===currentTrackIndex?'🔊':'🎵')+'</span><span class="track-name">'+(t.name||'音频'+(i+1))+'</span>';li.onclick=()=>{hideModal('modalPlaylist');loadTrack(i);audio.onloadeddata=()=>{audio.play();btnPlay.textContent='⏸ 暂停';};};ul.appendChild(li);});}
+    }
+    function loadLocalSingle(){hideModal('modalPlaylist');$('fileInputAudio').click();}
+    function loadLocalZip(){hideModal('modalPlaylist');$('fileInputZip').click();}
+
+    let networkPath = [];
+    // ==================== 自动断句模块 ====================
+    const waveCanvas=$('waveCanvas'),waveCtx=waveCanvas.getContext('2d'),waveformBar=$('waveformBar'),autoParamsRow=$('autoParamsRow'),autoThresholdSlider=$('autoThreshold'),autoMinSilenceSlider=$('autoMinSilence');
+    let autoAudioBuffer=null,autoRawData=null,autoWaveformData=null,autoSilenceRegions=[],autoBreakPoints=[],autoTotalWidth=0,autoDuration=0,autoZoom=35,autoPanX=0,autoEnabled=false;
+    const AUTO_PLAYHEAD_RATIO=0.3;
+    function getAutoThreshold(){return parseInt(autoThresholdSlider.value)/100;}
+    function getAutoMinSilence(){return parseInt(autoMinSilenceSlider.value)/1000;}
+    const autoThresholdVal=$('autoThresholdVal'),autoMinSilenceVal=$('autoMinSilenceVal');
+    autoThresholdSlider.addEventListener('input',()=>{autoThresholdVal.textContent=getAutoThreshold().toFixed(2);if(autoEnabled){analyzeAutoSilence();drawAutoWaveform();}});
+    autoMinSilenceSlider.addEventListener('input',()=>{autoMinSilenceVal.textContent=autoMinSilenceSlider.value+'ms';if(autoEnabled){analyzeAutoSilence();drawAutoWaveform();}});
+
+    async function initAutoMode(arrayBuffer,duration){
+        try{
+            const ac=new(window.AudioContext||window.webkitAudioContext)();autoAudioBuffer=await ac.decodeAudioData(arrayBuffer);
+            autoRawData=autoAudioBuffer.getChannelData(0);autoDuration=autoAudioBuffer.duration;
+            const density=2000;autoTotalWidth=Math.floor(autoDuration*density);autoWaveformData=new Float32Array(autoTotalWidth);
+            const spp=Math.floor(autoRawData.length/autoTotalWidth);
+            for(let i=0;i<autoTotalWidth;i++){let max=0;const s=i*spp,e=Math.min(s+spp,autoRawData.length);for(let j=s;j<e;j++)max=Math.max(max,Math.abs(autoRawData[j]));autoWaveformData[i]=max;}
+            autoZoom=35;autoPanX=waveformBar.getBoundingClientRect().width*AUTO_PLAYHEAD_RATIO;autoEnabled=true;
+            waveformBar.classList.add('show');autoParamsRow.style.display='flex';analyzeAutoSilence();drawAutoWaveform();return true;
+        }catch(e){console.error('自动断句初始化失败:',e);return false;}
+    }
+
+    function analyzeAutoSilence(){
+        if(!autoWaveformData)return;
+        const thr=getAutoThreshold(),ms=getAutoMinSilence(),pps=autoTotalWidth/autoDuration,minPx=ms*pps;
+        autoSilenceRegions=[];autoBreakPoints=[];
+        let inSilence=false,silenceStart=0,sentenceStart=0,foundFirst=false;
+        for(let i=0;i<autoWaveformData.length;i++){
+            const isSilent=autoWaveformData[i]<thr;
+            if(!isSilent&&!foundFirst){foundFirst=true;sentenceStart=i/pps;}
+            if(isSilent&&foundFirst){if(!inSilence){inSilence=true;silenceStart=i;}}
+            else if(!isSilent&&inSilence&&foundFirst){inSilence=false;if(i-silenceStart>=minPx){autoSilenceRegions.push({start:silenceStart/pps,end:i/pps});autoBreakPoints.push({start:sentenceStart,end:silenceStart/pps});sentenceStart=i/pps;}}
+        }
+        if(foundFirst&&sentenceStart<autoDuration)autoBreakPoints.push({start:sentenceStart,end:autoDuration});
+        subtitleEntries=autoBreakPoints.map(bp=>({start:bp.start,end:bp.end,text:''}));
+        if(subtitleEntries.length){currentSubIndex=0;renderSubtitles(0);btnPrevSent.disabled=false;btnNextSent.disabled=false;updateSentenceProgress();}
+    }
+
+    function drawAutoWaveform(){
+        if(!autoWaveformData)return;
+        const dpr=window.devicePixelRatio||1,rect=waveformBar.getBoundingClientRect();
+        waveCanvas.width=rect.width*dpr;waveCanvas.height=rect.height*dpr;waveCtx.setTransform(1,0,0,1,0,0);waveCtx.scale(dpr,dpr);
+        const w=rect.width,h=rect.height,midY=h/2;
+        waveCtx.fillStyle='#0a0a14';waveCtx.fillRect(-10,-10,w+20,h+20);
+        const margin=w*0.2/autoZoom,leftTime=-autoPanX/autoZoom-margin,rightTime=(-autoPanX+w)/autoZoom+margin;
+        const ds=Math.max(0,Math.floor(leftTime*(autoTotalWidth/autoDuration))),de=Math.min(autoTotalWidth-1,Math.ceil(rightTime*(autoTotalWidth/autoDuration)));
+        const thr=getAutoThreshold();waveCtx.lineWidth=1;let lastX=-999;
+        for(let i=ds;i<=de;i++){const amp=autoWaveformData[i];if(amp<thr)continue;const x=(i/autoTotalWidth)*autoDuration*autoZoom+autoPanX;if(x<-5||x>w+5)continue;if(x-lastX<3)continue;lastX=x;const y=Math.max(0.5,amp*midY*0.85);waveCtx.strokeStyle='#4ecdc4';waveCtx.beginPath();waveCtx.moveTo(x,midY-y);waveCtx.lineTo(x,midY+y);waveCtx.stroke();}
+        waveCtx.strokeStyle='#444';waveCtx.lineWidth=1;waveCtx.beginPath();waveCtx.moveTo(0,midY);waveCtx.lineTo(w,midY);waveCtx.stroke();
+        if(autoDuration>0){const px=audio.currentTime*autoZoom+autoPanX;waveCtx.strokeStyle='#fff';waveCtx.lineWidth=2;waveCtx.beginPath();waveCtx.moveTo(px,0);waveCtx.lineTo(px,h);waveCtx.stroke();}
+        autoBreakPoints.forEach(bp=>{const xe=bp.end*autoZoom+autoPanX;if(xe>=-20&&xe<=w+20){waveCtx.fillStyle='#e94560';waveCtx.beginPath();waveCtx.arc(xe,midY,4,0,Math.PI*2);waveCtx.fill();}const xs=bp.start*autoZoom+autoPanX;if(xs>=-20&&xs<=w+20){waveCtx.fillStyle='#ff9f43';waveCtx.beginPath();waveCtx.arc(xs,midY,3,0,Math.PI*2);waveCtx.fill();}});
+    }
+
+    function updateAutoPlayhead(){if(!autoEnabled||!autoWaveformData)return;const w=waveformBar.getBoundingClientRect().width;autoPanX=Math.round(w*AUTO_PLAYHEAD_RATIO-audio.currentTime*autoZoom);drawAutoWaveform();}
+
+    function renderNetworkLevel(ul,path,folders){
+        ul.querySelectorAll('.net-item').forEach(el=>el.remove());
+        const entries=[];
+        for(const[n,c] of Object.entries(folders)){const hf=c.files&&c.files.length>0,hs=c.folders&&Object.keys(c.folders).length>0;if(hf||hs)entries.push({name:n,hasFiles:hf,fileCount:c.files?c.files.length:0,content:c});}
+        if(!entries.length){const li=document.createElement('li');li.className='net-item';li.style.cssText='text-align:center;color:var(--text-tertiary);padding:20px;';li.textContent='此目录下无音频文件';ul.appendChild(li);return;}
+        entries.sort((a,b)=>a.name.localeCompare(b.name));
+        entries.forEach(entry=>{
+            if(entry.hasFiles&&entry.content.folders&&Object.keys(entry.content.folders).length>0){
+                const sf=entry.content.folders;
+                for(const[sn,sc] of Object.entries(sf)){const li=document.createElement('li');li.className='net-item';li.innerHTML='<span>📂</span><span class="track-name">'+beautifyName(entry.name)+'/'+beautifyName(sn)+'</span>';li.onclick=()=>{networkPath=[...path,entry.name,sn];renderNetworkLevel(ul,networkPath,sc.folders||{});updateNetworkBreadcrumb();};ul.appendChild(li);}
+                const lal=document.createElement('li');lal.className='net-item';lal.innerHTML='<span>📁</span><span class="track-name" style="font-weight:600;color:var(--primary);">加载本层全部（'+entry.fileCount+'首）</span>';lal.onclick=()=>{networkPath=[...path,entry.name];renderNetworkFiles(ul,networkPath,entry.content);updateNetworkBreadcrumb();};ul.appendChild(lal);
+            }else if(entry.hasFiles){
+                const li=document.createElement('li');li.className='net-item';li.innerHTML='<span>📁</span><span class="track-name" style="font-weight:600;">'+beautifyName(entry.name)+'（'+entry.fileCount+'首）</span>';li.onclick=()=>{networkPath=[...path,entry.name];renderNetworkFiles(ul,networkPath,entry.content);updateNetworkBreadcrumb();};ul.appendChild(li);
+            }else{
+                const li=document.createElement('li');li.className='net-item';li.innerHTML='<span>📂</span><span class="track-name">'+beautifyName(entry.name)+'</span>';li.onclick=()=>{networkPath=[...path,entry.name];renderNetworkLevel(ul,networkPath,entry.content.folders||{});updateNetworkBreadcrumb();};ul.appendChild(li);
+            }
+        });
+        if(path.length>0){const bl=document.createElement('li');bl.className='net-item';bl.innerHTML='<span>↩️</span><span class="track-name" style="color:var(--primary);">返回上级</span>';bl.onclick=()=>{networkPath=path.slice(0,-1);let cur=networkIndexData.tree;for(const seg of networkPath)cur=cur[seg].folders;renderNetworkLevel(ul,networkPath,cur);updateNetworkBreadcrumb();};ul.appendChild(bl);}
+    }
+    function renderNetworkFiles(ul,path,fc){
+        ul.querySelectorAll('.net-item').forEach(el=>el.remove());
+        const lal=document.createElement('li');lal.className='net-item';lal.innerHTML='<span>📥</span><span class="track-name" style="font-weight:600;color:var(--primary);">加载全部（'+fc.files.length+'首）</span>';lal.onclick=()=>{hideModal('modalPlaylist');loadNetworkFolder(path,fc);};ul.appendChild(lal);
+        const dv=document.createElement('li');dv.className='net-item';dv.style.cssText='text-align:center;color:var(--text-tertiary);font-size:12px;pointer-events:none;padding:8px;';dv.textContent='── 单曲选择 ──';ul.appendChild(dv);
+        fc.files.forEach(f=>{const li=document.createElement('li');li.className='net-item';li.innerHTML='<span>🎵</span><span class="track-name">'+f.name+'</span>';li.onclick=()=>{hideModal('modalPlaylist');loadNetworkSingle(path,f,fc.files);};ul.appendChild(li);});
+        if(path.length>0){const bl=document.createElement('li');bl.className='net-item';bl.innerHTML='<span>↩️</span><span class="track-name" style="color:var(--primary);">返回上级</span>';bl.onclick=()=>{networkPath=path.slice(0,-1);let cur=networkIndexData.tree;for(const seg of networkPath)cur=cur[seg].folders;renderNetworkLevel(ul,networkPath,cur);updateNetworkBreadcrumb();};ul.appendChild(bl);}
+    }
+    function loadNetworkFolder(path,fc){
+        setStatus('正在加载网络音频...');if(!fc||!fc.files||!fc.files.length){showToast('❌ 该目录下无音频');return;}
+        currentImportPath='网络: '+path.map(p=>beautifyName(p)).join('/');
+        playlist=[];const bu=NETWORK_BASE_URL+path.map(p=>p.replace(/ /g,'+')).join('/')+'/';
+        fc.files.forEach(f=>{playlist.push({name:f.name,mp3Url:bu+f.mp3.replace(/ /g,'+'),srtUrl:f.srt?bu+f.srt.replace(/ /g,'+'):null});});
+        updateTrackButtons();loadTrack(0);audio.onloadeddata=()=>{setStatus('✅ 已加载 '+playlist.length+' 个音频，点击播放');};
+    }
+    function loadNetworkSingle(path,file,allFiles){
+        setStatus('正在加载...');currentImportPath='网络: '+path.map(p=>beautifyName(p)).join('/');
+        playlist=[];const bu=NETWORK_BASE_URL+path.map(p=>p.replace(/ /g,'+')).join('/')+'/';
+        allFiles.forEach(f=>{playlist.push({name:f.name,mp3Url:bu+f.mp3.replace(/ /g,'+'),srtUrl:f.srt?bu+f.srt.replace(/ /g,'+'):null});});
+        updateTrackButtons();const si=allFiles.findIndex(f=>f.name===file.name);loadTrack(si>=0?si:0);audio.onloadeddata=()=>{setStatus('✅ 已加载: '+file.name+'，点击播放');};
+    }
+    function updateNetworkBreadcrumb(){const bc=document.getElementById('netBreadcrumb');if(!bc)return;if(!networkPath.length)bc.textContent='🌐 根目录';else bc.textContent='🌐 '+networkPath.map(s=>beautifyName(s)).join(' > ');bc.onclick=()=>{networkPath=[];renderNetworkLevel(document.getElementById('playlistItems'),[],networkIndexData.tree);updateNetworkBreadcrumb();};}
+
+    $('fileInputAudio').addEventListener('change',function(){
+        const files=Array.from(this.files);if(!files.length)return;this.value='';setStatus('正在处理 '+files.length+' 个文件...');
+        const am=new Map(),sm=new Map(),ae=['mp3','wav','ogg','m4a'],se=['vtt','srt'];
+        files.forEach(f=>{const ld=f.name.lastIndexOf('.'),n=f.name.substring(0,ld),e=f.name.substring(ld+1).toLowerCase();if(ae.includes(e))am.set(n,f);else if(se.includes(e))sm.set(n,f);});
+        if(files.length>0){
+            const pathParts=files[0].name.split('/');
+            if(pathParts.length>1){
+                currentImportPath=pathParts.slice(0,-1).join('/');
+            }else{
+                currentImportPath='本地文件';
+            }
+        }else{
+            currentImportPath='本地文件';
+        }
+        clearPlaylist();let loaded=0;am.forEach((af,n)=>{const sf=sm.get(n)||null;addToPlaylist({name:n,mp3Blob:af,srtBlob:sf});loaded++;});
+        if(!loaded){showToast('❌ 未检测到音频文件');setStatus('导入失败');return;}
+        loadTrack(0);setStatus('✅ 已加载 '+loaded+' 个音频');
+    });
+    $('fileInputSRT').addEventListener('change',function(){const sf=this.files[0];this.value='';if(playlist.length){const t=playlist[0];if(sf){t.srtBlob=sf;loadTrack(0);setStatus('已加载: '+t.name+' (含字幕)');}else{loadTrack(0);setStatus('已加载: '+t.name+' (无字幕)');}}});
+    $('fileInputZip').addEventListener('change',function(){const f=this.files[0];if(!f)return;this.value='';setStatus('正在解压ZIP...');const r=new FileReader();r.onload=async function(e){try{const z=await JSZip.loadAsync(e.target.result),mf=[],sf={},ps=[];z.forEach((rp,ze)=>{if(ze.dir)return;const fn=rp.split('/').pop();if(/\.mp3$/i.test(fn)){const bn=fn.replace(/\.mp3$/i,'');ps.push(ze.async('blob').then(b=>{mf.push({name:bn,blob:b});}));}else if(/\.srt$/i.test(fn)){const bn=fn.replace(/\.srt$/i,'');ps.push(ze.async('blob').then(b=>{sf[bn]=b;}));}});await Promise.all(ps);if(!mf.length){showToast('❌ 未检测到MP3文件');setStatus('导入失败');return;}currentImportPath='ZIP: '+f.name;clearPlaylist();mf.sort((a,b)=>a.name.localeCompare(b.name));mf.forEach(m=>{addToPlaylist({name:m.name,mp3Blob:m.blob,srtBlob:sf[m.name]||null});});loadTrack(0);setStatus('✅ 成功导入 '+mf.length+' 个音频');showToast('✅ 成功导入 '+mf.length+' 个音频文件');}catch(er){showToast('❌ ZIP文件损坏或格式不正确');setStatus('导入失败');}};r.readAsArrayBuffer(f);});
+
+    let isDragging=false;
+    progressBarContainer.addEventListener('pointerdown',e=>{isDragging=true;isUserSeeking=true;stopAllTimers();phase='idle';seekToPosition(e);});
+    document.addEventListener('pointermove',e=>{if(isDragging)seekToPosition(e);});
+    document.addEventListener('pointerup',()=>{if(isDragging){isDragging=false;setTimeout(()=>{isUserSeeking=false;},100);}});
+    function seekToPosition(e){const r=progressBarContainer.getBoundingClientRect(),rt=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),tt=rt*(audio.duration||0);audio.currentTime=tt;currentTimeDisplay.textContent=formatTime(tt);progressBarFill.style.width=(rt*100)+'%';if(subtitleEntries.length){for(let i=0;i<subtitleEntries.length;i++){if(tt<=subtitleEntries[i].end+settings.tailOut/1000){currentSubIndex=i;repeatCountCurrent=0;updateSubtitleForMode();break;}}}}
+
+    btnSettings.addEventListener('click',()=>showModal('modalSettings'));
+    $('btnCloseSettings').addEventListener('click',()=>{saveSettings();hideModal('modalSettings');});
+    $('modalSettings').addEventListener('click',e=>{if(e.target===$('modalSettings')){saveSettings();hideModal('modalSettings');}});
+    function bindSlider(id,did,fmt,cb){const s=$(id),d=$(did);s.addEventListener('input',()=>{d.textContent=fmt(s.value);cb(s.value);});}
+    bindSlider('sliderLeadIn','valLeadIn',v=>v+' ms',v=>{settings.leadIn=parseInt(v);saveSettings();});
+    bindSlider('sliderTailOut','valTailOut',v=>v+' ms',v=>{settings.tailOut=parseInt(v);saveSettings();});
+    bindSlider('sliderSpeed','valSpeed',v=>(parseInt(v)/10).toFixed(1)+'x',v=>{settings.speed=parseInt(v)/10;audio.playbackRate=settings.speed;saveSettings();});
+    bindSlider('sliderWaitMultiplier','valWaitMultiplier',v=>(parseInt(v)/10).toFixed(1)+'x',v=>{settings.waitMultiplier=parseInt(v)/10;saveSettings();});
+        bindSlider('sliderAdjustMultiplier','valAdjustMultiplier',v=>parseFloat(v).toFixed(1)+'x',v=>{settings.adjustMultiplier=parseFloat(v);saveSettings();});
+	const toggleWakeLock=$('toggleWakeLock');
+    toggleWakeLock.addEventListener('click',async()=>{if(settings.wakeLock){settings.wakeLock=false;toggleWakeLock.classList.remove('on');if(wakeLockObj){try{await wakeLockObj.release();}catch(e){}}wakeLockObj=null;}else{try{wakeLockObj=await navigator.wakeLock.request('screen');settings.wakeLock=true;toggleWakeLock.classList.add('on');wakeLockObj.addEventListener('release',()=>{settings.wakeLock=false;toggleWakeLock.classList.remove('on');});}catch(e){showToast('浏览器不支持屏幕常亮');}}saveSettings();});
+    repeatCountInput.addEventListener('input',()=>{repeatCountTotal=parseInt(repeatCountInput.value)||1;saveSettings();});
+    loopCountInput.addEventListener('input',()=>{fullLoopTotal=parseInt(loopCountInput.value)||1;saveSettings();});
+
+    function restoreUIFromSettings(){$('sliderLeadIn').value=settings.leadIn;$('valLeadIn').textContent=settings.leadIn+' ms';$('sliderTailOut').value=settings.tailOut;$('valTailOut').textContent=settings.tailOut+' ms';const sv=Math.round(settings.speed*10);$('sliderSpeed').value=sv;$('valSpeed').textContent=settings.speed.toFixed(1)+'x';const wv=Math.round(settings.waitMultiplier*10);$('sliderWaitMultiplier').value=wv;$('valWaitMultiplier').textContent=settings.waitMultiplier.toFixed(1)+'x';repeatCountInput.value=repeatCountTotal;loopCountInput.value=fullLoopTotal;audio.playbackRate=settings.speed;if(settings.wakeLock)toggleWakeLock.classList.add('on');else toggleWakeLock.classList.remove('on');}
+    function init(){loadSettings();clearPlaylist();updateTrackButtons();btnPrevSent.disabled=true;btnNextSent.disabled=true;btnPrevTrack.disabled=true;btnNextTrack.disabled=true;audio.playbackRate=settings.speed;restoreUIFromSettings();updateSentenceProgress();setStatus('就绪');}
+    init();
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</body>
+</html>
